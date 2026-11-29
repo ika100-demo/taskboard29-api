@@ -1,7 +1,7 @@
 ---
 spec_id: 001-create-and-list-tasks-in-memory
 title: Create and list tasks in memory
-status: draft
+status: approved
 priority: P1
 shape: service-python
 ---
@@ -58,3 +58,4 @@ As an API client of the taskboard, I want to list all tasks, so that I can show 
 - 2026-11-29 created
 - 2026-11-29 priority P1 proposed: P1: normal bug or feature
 - 2026-11-29 amended: open question on access answered (no authentication now, access control in a follow-up spec), recorded as a non-goal
+- 2026-11-29 approved
