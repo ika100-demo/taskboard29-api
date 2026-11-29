@@ -9,6 +9,12 @@ Configuration is read exclusively from environment variables. Defaults below are
 | `PORT` | `8080` | HTTP port the service listens on. |
 | `LOG_LEVEL` | `INFO` | Logging level. One of `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 
+## Database
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | _(unset)_ | `postgresql://` URI of the Postgres that stores the tasks (supplied by the gitops entry's `uses: postgres`). Read at every connection attempt. Unset or empty means the database counts as unreachable: `/tasks` and `/ready` answer `503`, `/health` stays `200`. |
+
 ## Observability
 
 | Variable | Default | Description |
