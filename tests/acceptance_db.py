@@ -76,7 +76,9 @@ def use_database(monkeypatch: pytest.MonkeyPatch) -> str:
     except ImportError:
         pytest.fail("psycopg is not installed: the Postgres driver is missing")
     with psycopg.connect(url, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS tasks")
+        row = conn.execute("SELECT to_regclass('tasks')").fetchone()
+        if row is not None and row[0] is not None:
+            conn.execute("TRUNCATE tasks RESTART IDENTITY")
     monkeypatch.setenv("DATABASE_URL", url)
     return url
 
