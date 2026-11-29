@@ -10,6 +10,7 @@ tasks:
     covers: [AC-002.3, AC-002.4, AC-002.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Store tasks in Postgres, answer 503 when it is unreachable, check it in /ready
     files: [src/taskboard29_api/tasks.py, src/taskboard29_api/main.py, tests/conftest.py, tests/test_tasks_unit.py]
