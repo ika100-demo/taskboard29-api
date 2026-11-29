@@ -26,7 +26,7 @@ As an API client of the taskboard, I want to list all tasks, so that I can show 
 - **AC-001.4** Given the service is running, when a client sends `POST /tasks` with a `title` of 201 characters, then the response is `422` naming the field `title` and no task is created; a `title` of exactly 200 characters is accepted with `201`.
 - **AC-001.5** Given the service is running, when a client sends `POST /tasks` with a `due_date` that is not a calendar date in the form `YYYY-MM-DD` (for example `"31.12.2026"`, `"2026-02-30"` or `"tomorrow"`), then the response is `422` with a JSON error body naming the field `due_date`, and no task is created.
 - **AC-001.6** Given tasks A and then B were created, when a client sends `GET /tasks`, then the response is `200` with a JSON array that contains A before B, each element having the same `id`, `title` and `due_date` the create response returned. (smoke)
-- **AC-001.7** Given the service has just started, when a client sends `GET /tasks`, then the response is `200` with an empty JSON array `[]`; tasks created before a restart are not listed after it.
+- ~~**AC-001.7**~~ superseded by AC-002.1 on 2026-11-29: Given the service has just started, when a client sends `GET /tasks`, then the response is `200` with an empty JSON array `[]`; tasks created before a restart are not listed after it.
 
 ## Non-goals
 
@@ -61,3 +61,4 @@ As an API client of the taskboard, I want to list all tasks, so that I can show 
 - 2026-11-29 approved
 - 2026-11-29 building
 - 2026-11-29 done
+- 2026-11-29 AC-001.7 superseded by AC-002.1
