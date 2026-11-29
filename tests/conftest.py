@@ -13,8 +13,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from taskboard29_api.main import app
-from taskboard29_api.tasks import get_task_store
+from taskboard29_api.main import create_app
 
 UNREACHABLE_DATABASE_URL = "postgresql://postgres@127.0.0.1:1/postgres"
 
@@ -70,13 +69,7 @@ def db_down(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", UNREACHABLE_DATABASE_URL)
 
 
-@pytest.fixture(autouse=True)
-def _clear_task_store() -> None:
-    """Start every test with an empty task store."""
-    get_task_store().clear()
-
-
 @pytest.fixture()
 def client() -> TestClient:
-    """A TestClient for the FastAPI application."""
-    return TestClient(app)
+    """A TestClient on a fresh application instance."""
+    return TestClient(create_app())

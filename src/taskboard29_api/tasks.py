@@ -1,15 +1,18 @@
-"""Tasks router with an in-memory store."""
+"""Tasks router with a Postgres-backed store."""
 
 from __future__ import annotations
 
 import datetime
 import re
-import threading
 import uuid
+from typing import Any, LiteralString
 
+import psycopg
 import structlog
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, StrictStr, field_validator
+
+from . import db
 
 logger = structlog.get_logger()
 
@@ -25,6 +28,8 @@ class TaskCreate(BaseModel):
     def _title_not_blank(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("title must not be blank")
+        if "\x00" in v:
+            raise ValueError("title must not contain NUL")
         return v
 
     @field_validator("due_date")
@@ -46,34 +51,61 @@ class Task(BaseModel):
     due_date: str | None
 
 
+_SCHEMA_LOCK_KEY = 2900020001
+
+_CREATE_TABLE: LiteralString = """
+CREATE TABLE IF NOT EXISTS tasks (
+    seq        BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id         UUID        NOT NULL UNIQUE,
+    title      TEXT        NOT NULL,
+    due_date   DATE        NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)
+"""
+
+
+def ensure_schema(conn: psycopg.Connection[tuple[Any, ...]]) -> None:
+    """Create the tasks table if missing; call inside a transaction (the lock is transactional)."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (_SCHEMA_LOCK_KEY,))
+    conn.execute(_CREATE_TABLE)
+
+
 class TaskStore:
-    """Thread-safe in-memory task store."""
+    """Postgres-backed task store; one short-lived connection per call."""
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._tasks: list[Task] = []
+        self._schema_ready = False
 
     def add(self, data: TaskCreate) -> Task:
-        task = Task(id=str(uuid.uuid4()), title=data.title, due_date=data.due_date)
-        with self._lock:
-            self._tasks.append(task)
-        return task
+        task_id = str(uuid.uuid4())
+        due = datetime.date.fromisoformat(data.due_date) if data.due_date is not None else None
+        with db.connect() as conn, conn.transaction():
+            if not self._schema_ready:
+                ensure_schema(conn)
+            conn.execute(
+                "INSERT INTO tasks (id, title, due_date) VALUES (%s, %s, %s)",
+                (task_id, data.title, due),
+            )
+        self._schema_ready = True
+        return Task(id=task_id, title=data.title, due_date=data.due_date)
 
     def list(self) -> list[Task]:
-        with self._lock:
-            return list(self._tasks)
+        with db.connect() as conn, conn.transaction():
+            if not self._schema_ready:
+                ensure_schema(conn)
+            cur = conn.execute("SELECT id::text, title, due_date FROM tasks ORDER BY seq")
+            rows = cur.fetchall()
+        self._schema_ready = True
+        return [
+            Task(id=r[0], title=r[1], due_date=r[2].isoformat() if r[2] is not None else None)
+            for r in rows
+        ]
 
-    def clear(self) -> None:
-        with self._lock:
-            self._tasks.clear()
 
-
-_store = TaskStore()
-
-
-def get_task_store() -> TaskStore:
-    """FastAPI dependency returning the process-wide store."""
-    return _store
+def get_task_store(request: Request) -> TaskStore:
+    """FastAPI dependency returning the application's store."""
+    store: TaskStore = request.app.state.task_store
+    return store
 
 
 router = APIRouter()

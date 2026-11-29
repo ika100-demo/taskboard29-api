@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import psycopg
 import pytest
 from pydantic import ValidationError
 
-from taskboard29_api.tasks import Task, TaskCreate, TaskStore, get_task_store
+from taskboard29_api.db import TaskStoreUnavailable
+from taskboard29_api.tasks import Task, TaskCreate, TaskStore
 
 
 def test_due_date_defaults_to_none() -> None:
@@ -93,31 +95,34 @@ def test_store_list_empty() -> None:
     assert TaskStore().list() == []
 
 
-def test_store_list_returns_copy() -> None:
+def test_nul_title_rejected() -> None:
+    with pytest.raises(ValidationError):
+        TaskCreate(title="a\x00b")
+
+
+def test_store_due_date_round_trip() -> None:
     store = TaskStore()
-    store.add(TaskCreate(title="a"))
-    snapshot = store.list()
-    snapshot.clear()
-    assert len(store.list()) == 1
+    store.add(TaskCreate(title="a", due_date="2026-02-28"))
     store.add(TaskCreate(title="b"))
-    assert len(snapshot) == 0
+    assert [t.due_date for t in store.list()] == ["2026-02-28", None]
 
 
-def test_store_clear_empties() -> None:
+def test_store_creates_schema_on_first_use(postgres_url: str) -> None:
+    with psycopg.connect(postgres_url, autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS tasks")
     store = TaskStore()
-    store.add(TaskCreate(title="a"))
-    store.clear()
+    assert store._schema_ready is False
     assert store.list() == []
-    store.clear()
-    assert store.list() == []
+    assert store._schema_ready is True
 
 
-def test_stores_are_independent() -> None:
+def test_store_schema_creation_is_idempotent_for_second_store() -> None:
     first, second = TaskStore(), TaskStore()
     first.add(TaskCreate(title="a"))
-    assert second.list() == []
+    second.add(TaskCreate(title="b"))
+    assert [t.title for t in second.list()] == ["a", "b"]
 
 
-def test_get_task_store_returns_singleton() -> None:
-    assert isinstance(get_task_store(), TaskStore)
-    assert get_task_store() is get_task_store()
+def test_store_unavailable_without_database(db_down: None) -> None:
+    with pytest.raises(TaskStoreUnavailable):
+        TaskStore().list()
