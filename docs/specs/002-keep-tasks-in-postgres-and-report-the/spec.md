@@ -1,7 +1,7 @@
 ---
 spec_id: 002-keep-tasks-in-postgres-and-report-the
 title: Keep tasks in Postgres and report the database in readiness
-status: approved
+status: building
 priority: P1
 shape: service-python
 parent: ika100-demo/taskboard29-gitops:001-persistent-tasks-in-postgres-with-a-web
@@ -168,3 +168,4 @@ of the Task API's spec 001 stay unchanged; only its AC-001.7 is replaced. Smoke 
 
 - 2026-11-29 created from the system plan, with its criteria (spec 147)
 - 2026-11-29 approved
+- 2026-11-29 building
